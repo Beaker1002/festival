@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文化祭ポイントラリー</title>
+    <!-- データベース（Firebase）を正しく読み込み -->
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+    
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; text-align: center; background: #f0f2f5; margin: 0; padding: 20px; }
+        .card { background: white; max-width: 400px; margin: 50px auto; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { color: #333; font-size: 24px; }
+        .score-container { margin: 30px 0; }
+        .score { font-size: 64px; font-weight: bold; color: #ff4757; display: block; }
+        .target { color: #777; font-size: 16px; }
+        .gauge-bar { background: #eee; border-radius: 10px; height: 20px; width: 100%; margin-top: 10px; overflow: hidden; }
+        .gauge-fill { background: linear-gradient(90deg, #ff6b81, #ff4757); height: 100%; width: 0%; transition: width 0.5s ease; }
+        .msg { font-weight: bold; color: #2ed573; font-size: 18px; margin-top: 20px; }
+        .clear-msg { font-size: 32px; color: #ffa502; font-weight: bold; animation: bounce 1s infinite alternate; display: none; }
+        @keyframes bounce { from { transform: scale(1); } to { transform: scale(1.1); } }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>✨ 文化祭全員協力ミッション ✨</h1>
+        <p>校内のQRコードを探してポイントを貯めよう！</p>
+        
+        <div class="score-container">
+            <span class="score" id="totalScore">0</span>
+            <span class="target">目標の 1000 ポイントまで</span>
+            <div class="gauge-bar"><div class="gauge-fill" id="gauge"></div></div>
+        </div>
+
+        <p id="statusMessage" class="msg">読み込み中...</p>
+        <div id="clearMessage" class="clear-msg">🎉 目標達成！ 🎉</div>
+    </div>
+
+    <script>
+        // あなたのFirebase設定を反映しました！
+        const firebaseConfig = {
+            apiKey: "AIzaSyCjie9bDm7wJ_mn8OSP0IZgsCKLpzPEnC4",
+            authDomain: "unlock-4e882.firebaseapp.com",
+            databaseURL: "https://firebaseio.com", // あなたのプロジェクト用のURLを追加しました
+            projectId: "unlock-4e882",
+            storageBucket: "unlock-4e882.firebasestorage.app",
+            messagingSenderId: "260825641796",
+            appId: "1:260825641796:web:8c9d463bbf28b8c099dd11"
+        };
+
+        // Firebaseの初期化
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const scoreRef = database.ref('total_score');
+        const TARGET_SCORE = 1000; // ★目標ポイント数（自由に変えてね）
+
+        // URLから「?spot=A」などの情報を読み取る
+        const urlParams = new URLSearchParams(window.location.search);
+        const spot = urlParams.get('spot');
+
+        // データベースから現在のポイントをリアルタイム取得して画面を更新
+        scoreRef.on('value', (snapshot) => {
+            let currentScore = snapshot.val() || 0;
+            document.getElementById('totalScore').innerText = currentScore.toLocaleString();
+            
+            // ゲージの計算
+            let percent = Math.min((currentScore / TARGET_SCORE) * 100, 100);
+            document.getElementById('gauge').style.width = percent + '%';
+
+            // 目標達成時の演出
+            if (currentScore >= TARGET_SCORE) {
+                document.getElementById('clearMessage').style.display = 'block';
+            }
+        });
+
+        // QRコード（spot）経由でアクセスされた場合の処理
+        if (spot) {
+            // 不正防止：1つの場所につき、このスマホで1回だけしか押せないようにブラウザに記憶
+            if (localStorage.getItem('visited_' + spot)) {
+                document.getElementById('statusMessage').innerText = `⚠️ 「${spot}」はすでにスタンプ済みです！`;
+            } else {
+                // まだ未訪問なら、データベースの値を「+1」する
+                scoreRef.transaction((currentValue) => {
+                    return (currentValue || 0) + 1;
+                }, () => {
+                    localStorage.setItem('visited_' + spot, 'true'); // 訪問済みとして記録
+                    document.getElementById('statusMessage').innerText = `✅ 「${spot}」を発見！1ポイント追加されました！`;
+                });
+            }
+        } else {
+            document.getElementById('statusMessage').innerText = "🔍 校内のQRコードを探そう！";
+        }
+    </script>
+</body>
+</html>
